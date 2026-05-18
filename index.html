@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>圖文合成工具 v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Dancing+Script:wght@700&family=Anton&family=Oswald:wght@700&family=Lobster&family=Playfair+Display:ital,wght@0,700;1,700&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0e0e10;--panel:#18181b;--p2:#1f1f23;--border:#2a2a30;--text:#e8e8ec;--dim:#6b6b78;--acc:#6366f1;--acc2:#818cf8;--red:#ef4444}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;display:flex;flex-direction:column}
+
+/* ── HEADER ────────────────────────────────────────────── */
+header{height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0;overflow:hidden}
+.h-logo{font-size:15px;flex-shrink:0}
+.h-title{font-size:12px;font-weight:700;margin-left:2px;color:var(--text);white-space:nowrap}
+@media(max-width:480px){.h-title{display:none}}
+.preset-bar{flex:1;display:flex;align-items:center;gap:3px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 2px}
+.preset-bar::-webkit-scrollbar{display:none}
+.pbt{flex-shrink:0;padding:4px 8px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--dim);font-size:11px;font-weight:700;cursor:pointer;transition:all .15s;line-height:1;white-space:nowrap}
+.pbt:hover{color:var(--text);border-color:var(--acc)}
+.pbt.active{background:var(--acc);color:#fff;border-color:var(--acc)}
+.h-right{display:flex;align-items:center;gap:5px;flex-shrink:0}
+#szLabel{font-size:10px;color:var(--dim);white-space:nowrap}
+.btn-save{padding:5px 12px;background:var(--acc);color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s;flex-shrink:0}
+.btn-save:hover{background:var(--acc2)}
+.btn-reset{padding:5px 8px;background:transparent;color:var(--dim);border:1px solid var(--border);border-radius:6px;font-size:11px;cursor:pointer;transition:all .15s;flex-shrink:0;white-space:nowrap}
+.btn-reset:hover{color:var(--red);border-color:var(--red)}
+
+/* ── MAIN LAYOUT ───────────────────────────────────────── */
+main{flex:1;display:flex;overflow:hidden;position:relative}
+
+/* ── SIDE TABS ─────────────────────────────────────────── */
+.side-tab{width:22px;min-width:22px;flex-shrink:0;background:var(--p2);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--dim);cursor:pointer;user-select:none;transition:color .15s,background .15s;z-index:10}
+.side-tab:hover{background:var(--panel);color:var(--text)}
+#leftTab{border-right:1px solid var(--border)}
+#rightTab{border-left:1px solid var(--border)}
+
+/* ── SIDEBARS ──────────────────────────────────────────── */
+.sidebar{background:var(--panel);overflow:hidden;display:flex;flex-direction:column;flex-shrink:0;transition:width .25s ease,min-width .25s ease}
+.sidebar.left{width:216px;min-width:216px;border-right:1px solid var(--border)}
+.sidebar.right{width:280px;min-width:280px;border-left:1px solid var(--border)}
+.sb-closed{width:0!important;min-width:0!important}
+
+/* Mobile: sidebars become fixed overlays */
+@media(max-width:700px){
+  .sidebar{position:fixed;top:44px;bottom:0;z-index:100;overflow-y:auto;transition:transform .25s ease!important}
+  .sidebar.left{left:0;width:80vw!important;min-width:200px!important;transform:translateX(-100%)}
+  .sidebar.right{right:0;width:84vw!important;min-width:220px!important;transform:translateX(100%)}
+  .sidebar.sb-closed{width:80vw!important;min-width:200px!important}
+  .sidebar.mob-open{transform:translateX(0)!important}
+}
+
+/* Mobile backdrop */
+#sbOverlay{display:none;position:fixed;inset:0;top:44px;background:rgba(0,0,0,.55);z-index:99}
+#sbOverlay.show{display:block}
+
+/* Sidebar internals */
+.sb-hdr{padding:9px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;white-space:nowrap}
+.sb-body{flex:1;overflow-y:auto;overflow-x:hidden}
+.sb-body::-webkit-scrollbar{width:3px}
+.sb-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.sb-footer{border-top:1px solid var(--border);flex-shrink:0}
+
+/* ── LAYER LIST ────────────────────────────────────────── */
+.layer-item{display:flex;align-items:center;gap:7px;padding:7px 9px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .1s;min-height:44px;user-select:none}
+.layer-item:hover{background:rgba(255,255,255,.04)}
+.layer-item.sel{background:rgba(99,102,241,.18);border-left:2px solid var(--acc)}
+.l-icon{width:28px;height:28px;border-radius:5px;background:var(--p2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.l-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.l-btns{display:flex;gap:2px;flex-shrink:0}
+.ib{background:none;border:none;cursor:pointer;color:var(--dim);font-size:12px;border-radius:3px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;transition:color .15s,background .15s;padding:0;line-height:1}
+.ib:hover{color:var(--text);background:rgba(255,255,255,.08)}
+.ib.d:hover{color:var(--red)}
+.add-btn{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:12px;color:var(--dim);cursor:pointer;border-bottom:1px solid var(--border);transition:all .15s}
+.add-btn:hover{background:rgba(99,102,241,.12);color:var(--acc2)}
+.add-btn input{display:none}
+.add-btn:last-child{border-bottom:none}
+
+/* ── CANVAS AREA ───────────────────────────────────────── */
+.cw{flex:1;display:flex;align-items:center;justify-content:center;background:#0a0a0c;overflow:hidden;position:relative}
+.cw::before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle,#222 1px,transparent 1px);background-size:24px 24px;pointer-events:none;opacity:.3}
+#mainCanvas{position:relative;cursor:crosshair;max-width:calc(100% - 16px);max-height:calc(100dvh - 44px - 16px);touch-action:none;display:block}
+.zoom-badge{position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.65);color:#777;font-size:10px;padding:3px 7px;border-radius:4px;pointer-events:none;z-index:5}
+
+/* ── PROPS PANEL ───────────────────────────────────────── */
+.psec{padding:10px 11px;border-bottom:1px solid var(--border)}
+.plbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin-bottom:8px}
+.prow{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.prow:last-child{margin-bottom:0}
+.pkey{font-size:11px;color:var(--dim);flex-shrink:0;width:46px}
+.pval{flex:1;min-width:0}
+.pnum{font-size:10px;color:var(--dim);min-width:30px;text-align:right;white-space:nowrap}
+
+/* ── FORM CONTROLS ─────────────────────────────────────── */
+input[type=range]{width:100%;height:3px;cursor:pointer;appearance:none;-webkit-appearance:none;background:var(--border);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--acc2);cursor:pointer}
+input[type=color]{width:100%;height:26px;border:1px solid var(--border);border-radius:5px;cursor:pointer;padding:2px;background:var(--p2)}
+select,input[type=text],input[type=number]{width:100%;background:var(--p2);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:5px 8px;font-size:12px;cursor:pointer}
+select:focus,input[type=text]:focus,input[type=number]:focus{outline:1px solid var(--acc)}
+textarea{width:100%;background:var(--p2);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:6px 8px;font-size:12px;resize:vertical;min-height:56px;font-family:inherit}
+textarea:focus{outline:1px solid var(--acc)}
+
+/* ── TOGGLES & CHECKS ──────────────────────────────────── */
+.tog-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.tog-lbl{font-size:11px}
+.tog{width:32px;height:17px;border-radius:9px;background:var(--border);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
+.tog.on{background:var(--acc)}
+.tog::after{content:'';position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;top:2px;left:2px;transition:transform .2s}
+.tog.on::after{transform:translateX(15px)}
+.chk-grp{display:flex;gap:12px;margin-bottom:7px}
+.chk-item{display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;user-select:none}
+.chk-item input{accent-color:var(--acc);cursor:pointer;width:13px;height:13px}
+.color-row{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:center;margin-bottom:7px}
+.cswatch{width:26px;height:26px;border-radius:4px;border:1px solid var(--border);overflow:hidden;position:relative;cursor:pointer;flex-shrink:0}
+.cswatch input{position:absolute;width:180%;height:180%;top:-40%;left:-40%;opacity:0;cursor:pointer}
+.csw-inner{width:100%;height:100%}
+.empty{padding:24px 12px;text-align:center;font-size:11px;color:var(--dim);line-height:1.8}
+
+/* ── MODALS ────────────────────────────────────────────── */
+.modal-wrap{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.82)}
+.mbox{background:var(--panel);border:1px solid var(--border);border-radius:14px;width:100%;overflow:hidden}
+.mhdr{padding:13px 16px;border-bottom:1px solid var(--border);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:space-between}
+.mbody{padding:14px}
+.mclose{background:none;border:none;color:var(--dim);font-size:18px;cursor:pointer;padding:0 2px;line-height:1;transition:color .15s}
+.mclose:hover{color:var(--text)}
+
+/* Save modal */
+#saveWrap{background:repeating-conic-gradient(#333 0% 25%,#3a3a3a 0% 50%) 0 0/16px 16px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:80px;margin-bottom:10px}
+#saveImg{max-width:100%;max-height:60dvh;display:block}
+.save-hint{font-size:12px;color:var(--dim);text-align:center;padding:10px 0 2px;line-height:1.8;border-top:1px solid var(--border);margin-top:6px}
+.save-actions{display:flex;gap:8px;margin-top:10px}
+.btn-dl{flex:1;text-align:center;padding:9px;background:var(--p2);color:var(--text);text-decoration:none;border-radius:7px;border:1px solid var(--border);font-size:12px;font-weight:600;transition:background .15s}
+.btn-dl:hover{background:rgba(255,255,255,.1)}
+.btn-cm{flex:1;padding:9px;background:transparent;color:var(--dim);border:1px solid var(--border);border-radius:7px;font-size:12px;cursor:pointer;transition:all .15s}
+.btn-cm:hover{color:var(--text)}
+
+/* Custom size modal */
+.csinputs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+.csinputs span{text-align:center;color:var(--dim);font-size:14px}
+.cshint{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.5}
+.btn-apply{flex:1;padding:8px;background:var(--acc);color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s}
+.btn-apply:hover{background:var(--acc2)}
+.btn-cancel{flex:1;padding:8px;background:transparent;color:var(--dim);border:1px solid var(--border);border-radius:6px;font-size:12px;cursor:pointer;transition:all .15s}
+.btn-cancel:hover{color:var(--text)}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <span class="h-logo">🎨<span class="h-title"> 圖文合成</span></span>
+  <div class="preset-bar" id="presetBar"></div>
+  <div class="h-right">
+    <span id="szLabel"></span>
+    <button class="btn-save" id="saveBtn">↓ 儲存</button>
+    <button class="btn-reset" id="resetBtn">重置</button>
+  </div>
+</header>
+
+<!-- MOBILE SIDEBAR BACKDROP -->
+<div id="sbOverlay" onclick="closeSBs()"></div>
+
+<!-- MAIN -->
+<main>
+  <!-- Left sidebar: layers -->
+  <div class="sidebar left" id="leftSB">
+    <div class="sb-hdr"><span>圖層</span><span id="layerCount" style="font-size:10px">0 個</span></div>
+    <div class="sb-body" id="layerList"><div class="empty">尚無圖層<br>從下方新增</div></div>
+    <div class="sb-footer">
+      <label class="add-btn"><span>🖼</span>設定背景圖<input type="file" id="bgInput" accept="image/*"></label>
+      <label class="add-btn"><span>＋</span>新增圖片圖層<input type="file" id="imgInput" accept="image/*" multiple></label>
+      <div class="add-btn" id="addTextBtn"><span style="font-family:serif;font-weight:bold;font-size:15px">T</span>新增文字圖層</div>
+    </div>
+  </div>
+
+  <!-- Left toggle tab -->
+  <div class="side-tab" id="leftTab" onclick="toggleLeft()">◀</div>
+
+  <!-- Canvas area -->
+  <div class="cw" id="cw">
+    <canvas id="mainCanvas"></canvas>
+    <div class="zoom-badge" id="zoomBadge">--</div>
+  </div>
+
+  <!-- Right toggle tab -->
+  <div class="side-tab" id="rightTab" onclick="toggleRight()">▶</div>
+
+  <!-- Right sidebar: properties -->
+  <div class="sidebar right" id="rightSB">
+    <div class="sb-hdr"><span>屬性</span></div>
+    <div class="sb-body" id="propsPanel"><div class="empty">點選圖層<br>以編輯屬性</div></div>
+  </div>
+</main>
+
+<!-- SAVE MODAL -->
+<div id="saveModal" class="modal-wrap" style="display:none" onclick="closeSaveModal()">
+  <div class="mbox" style="max-width:480px" onclick="event.stopPropagation()">
+    <div class="mhdr">預覽 &amp; 儲存<button class="mclose" onclick="closeSaveModal()">×</button></div>
+    <div class="mbody">
+      <div id="saveWrap"><img id="saveImg" src="" alt="合成圖片" style="-webkit-touch-callout:default"></div>
+      <div class="save-hint">📱 iPhone：<strong style="color:var(--acc2)">長按圖片</strong> → 「儲存到照片」<br>即可存入相簿，不需要存成檔案！</div>
+      <div class="save-actions">
+        <a id="dlLink" download="composition.png" class="btn-dl">💾 另存檔案（電腦/Android）</a>
+        <button onclick="closeSaveModal()" class="btn-cm">✕ 關閉</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOM SIZE MODAL -->
+<div id="customModal" class="modal-wrap" style="display:none" onclick="closeCustomModal()">
+  <div class="mbox" style="max-width:300px" onclick="event.stopPropagation()">
+    <div class="mhdr">自訂畫布大小<button class="mclose" onclick="closeCustomModal()">×</button></div>
+    <div class="mbody">
+      <div class="csinputs">
+        <input type="number" id="cwInput" min="100" max="4096" step="1" value="1080" placeholder="寬">
+        <span>×</span>
+        <input type="number" id="chInput" min="100" max="4096" step="1" value="1920" placeholder="高">
+      </div>
+      <div class="cshint">單位：像素（px）。建議寬度 ≤ 2048。</div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button onclick="applyCustomSize()" class="btn-apply">套用</button>
+        <button onclick="closeCustomModal()" class="btn-cancel">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONSTANTS & STATE
+// ═══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+
+const PRESETS = [
+  {id:'9:20', w:1080, h:2400},
+  {id:'9:16', w:1080, h:1920},
+  {id:'3:4',  w:1080, h:1440},
+  {id:'1:1',  w:1080, h:1080},
+  {id:'4:3',  w:1440, h:1080},
+  {id:'16:9', w:1920, h:1080},
+];
+
+const FONTS = [
+  {label:'Playfair Display（斜體）', val:'Playfair Display'},
+  {label:'Bebas Neue（展示）',       val:'Bebas Neue'},
+  {label:'Anton（粗體）',            val:'Anton'},
+  {label:'Oswald（壓縮）',           val:'Oswald'},
+  {label:'Dancing Script（手寫）',   val:'Dancing Script'},
+  {label:'Lobster（腳本）',          val:'Lobster'},
+  {label:'Noto Sans TC（中文）',     val:'Noto Sans TC'},
+];
+
+let layers = [], selectedId = null, nextId = 1;
+let curPreset = PRESETS[1]; // default 9:16
+let leftOpen = true, rightOpen = true;
+let drag = null;
+
+canvas.width  = curPreset.w;
+canvas.height = curPreset.h;
+
+// ═══════════════════════════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════════════════════════
+const isMob = () => window.innerWidth <= 700;
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const hexA = (h,a) => { const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16); return `rgba(${r},${g},${b},${a})`; };
+
+function loadImg(file) {
+  return new Promise(res => {
+    const r = new FileReader();
+    r.onload = e => { const i = new Image(); i.onload = () => res(i); i.src = e.target.result; };
+    r.readAsDataURL(file);
+  });
+}
+
+async function cropToRatio(img, tw, th) {
+  const iAR = img.width / img.height, tAR = tw / th;
+  let sx, sy, sw, sh;
+  if (iAR > tAR) { sh = img.height; sw = sh * tAR; sx = (img.width - sw) / 2; sy = 0; }
+  else            { sw = img.width;  sh = sw / tAR; sx = 0; sy = (img.height - sh) / 2; }
+  const off = document.createElement('canvas');
+  off.width = tw; off.height = th;
+  off.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+  return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = off.toDataURL('image/jpeg', 0.93); });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LAYER FACTORIES
+// ═══════════════════════════════════════════════════════════════
+function mkBg(img, origImg) {
+  layers = layers.filter(l => l.type !== 'bg');
+  const L = { id:nextId++, type:'bg', name:'背景', img, _orig:origImg||img,
+    x:0, y:0, w:canvas.width, h:canvas.height, opacity:1, visible:true };
+  layers.unshift(L); return L;
+}
+
+function mkImg(img, name) {
+  const max = Math.min(canvas.width, canvas.height) * .45;
+  const sc  = Math.min(1, max / Math.max(img.width, img.height));
+  const w = img.width * sc, h = img.height * sc;
+  const L = { id:nextId++, type:'image', name:name||`圖片${nextId-1}`, img,
+    x:(canvas.width-w)/2, y:(canvas.height-h)/2, w, h, origW:img.width, origH:img.height,
+    opacity:1, visible:true };
+  layers.push(L); return L;
+}
+
+function mkText() {
+  const fs = Math.max(32, Math.floor(canvas.width * .07));
+  const L  = { id:nextId++, type:'text', name:`文字${nextId-1}`, text:'輸入文字',
+    x:canvas.width/2, y:canvas.height/2,
+    fontSize:fs, fontFamily:'Playfair Display', bold:true, italic:true,
+    fillColor:'#FFFFFF',
+    s1On:true,  s1Color:'#000000', s1W:.15,
+    s2On:true,  s2Color:'#FFD700', s2W:.05,
+    shadOn:false, shadColor:'#000000', shadBlur:.3, shadOpacity:.8,
+    align:'center', opacity:1, visible:true,
+    _bx:0, _by:0, _bw:100, _bh:40 };
+  layers.push(L); return L;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!layers.some(l => l.type === 'bg' && l.visible)) drawChecker();
+  for (const L of layers) {
+    if (!L.visible) continue;
+    ctx.save(); ctx.globalAlpha = L.opacity;
+    if (L.type === 'bg' || L.type === 'image') ctx.drawImage(L.img, L.x, L.y, L.w, L.h);
+    else renderText(L);
+    ctx.restore();
+  }
+  if (selectedId) { const L = layers.find(l => l.id === selectedId); if (L) drawHandles(L); }
+  updateZoom();
+}
+
+function drawChecker() {
+  const sz = 20;
+  for (let y = 0; y < canvas.height; y += sz)
+    for (let x = 0; x < canvas.width; x += sz) {
+      ctx.fillStyle = ((x + y) / sz) % 2 === 0 ? '#3a3a3a' : '#444';
+      ctx.fillRect(x, y, sz, sz);
+    }
+}
+
+function fStr(L) { return `${L.italic?'italic ':''}${L.bold?'bold ':''}${L.fontSize}px '${L.fontFamily}',sans-serif`; }
+
+function renderText(L) {
+  ctx.save();
+  ctx.font = fStr(L); ctx.textAlign = L.align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const lines = L.text.split('\n');
+  const lh = L.fontSize * 1.25, totalH = lh * lines.length, startY = L.y - totalH/2 + lh/2;
+  let mxW = 0;
+  for (const ln of lines) { const w = ctx.measureText(ln).width; if (w > mxW) mxW = w; }
+  L._bw = mxW; L._bh = totalH;
+  L._bx = L.align==='center' ? L.x-mxW/2 : L.align==='right' ? L.x-mxW : L.x;
+  L._by = L.y - totalH/2;
+  lines.forEach((ln, i) => {
+    const ly = startY + i * lh;
+    if (L.shadOn) { ctx.shadowColor = hexA(L.shadColor, L.shadOpacity); ctx.shadowBlur = L.fontSize * L.shadBlur; }
+    else { ctx.shadowColor='transparent'; ctx.shadowBlur=0; }
+    if (L.s1On && L.s1W>0) { ctx.strokeStyle=L.s1Color; ctx.lineWidth=L.fontSize*L.s1W; ctx.strokeText(ln,L.x,ly); }
+    ctx.shadowBlur=0; ctx.shadowColor='transparent';
+    if (L.s2On && L.s2W>0) { ctx.strokeStyle=L.s2Color; ctx.lineWidth=L.fontSize*L.s2W; ctx.strokeText(ln,L.x,ly); }
+    ctx.fillStyle=L.fillColor; ctx.fillText(ln,L.x,ly);
+  });
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HANDLES
+// ═══════════════════════════════════════════════════════════════
+function toDsp() { const r = canvas.getBoundingClientRect(); return {sx:r.width/canvas.width, sy:r.height/canvas.height}; }
+function hPx()   { return isMob() ? 14 : 9; }
+function hSz()   { const d = toDsp(); return hPx() / Math.min(d.sx, d.sy); }
+
+function getBounds(L) {
+  if (L.type === 'text') return {x:L._bx, y:L._by, w:L._bw, h:L._bh};
+  return {x:L.x, y:L.y, w:L.w, h:L.h};
+}
+function getHandles(L) {
+  const b = getBounds(L);
+  const pts = [{id:'tl',x:b.x,y:b.y},{id:'tr',x:b.x+b.w,y:b.y},{id:'bl',x:b.x,y:b.y+b.h},{id:'br',x:b.x+b.w,y:b.y+b.h}];
+  if (L.type !== 'text') pts.push({id:'tm',x:b.x+b.w/2,y:b.y},{id:'bm',x:b.x+b.w/2,y:b.y+b.h},{id:'ml',x:b.x,y:b.y+b.h/2},{id:'mr',x:b.x+b.w,y:b.y+b.h/2});
+  return pts;
+}
+function drawHandles(L) {
+  const b = getBounds(L), hs = hSz(), lw = 1.5/toDsp().sx;
+  ctx.save();
+  ctx.strokeStyle='rgba(99,102,241,.85)'; ctx.lineWidth=lw;
+  ctx.setLineDash([5/toDsp().sx,3/toDsp().sx]); ctx.strokeRect(b.x,b.y,b.w,b.h); ctx.setLineDash([]);
+  getHandles(L).forEach(h => {
+    ctx.fillStyle='#fff'; ctx.strokeStyle='#6366f1'; ctx.lineWidth=lw;
+    ctx.beginPath(); ctx.rect(h.x-hs/2,h.y-hs/2,hs,hs); ctx.fill(); ctx.stroke();
+  });
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INTERACTION
+// ═══════════════════════════════════════════════════════════════
+function cPos(e) {
+  const r = canvas.getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const cy = e.touches ? e.touches[0].clientY : e.clientY;
+  return {x:(cx-r.left)*(canvas.width/r.width), y:(cy-r.top)*(canvas.height/r.height)};
+}
+function hitHandle(L, p) {
+  const hs = hSz()*1.6;
+  for (const h of getHandles(L)) if (Math.abs(p.x-h.x)<hs && Math.abs(p.y-h.y)<hs) return h;
+  return null;
+}
+function hitLayer(p) {
+  for (let i=layers.length-1; i>=0; i--) {
+    const L=layers[i]; if (!L.visible || L.type==='bg') continue;
+    const b=getBounds(L); if (p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h) return L;
+  }
+  const bg=layers.find(l=>l.type==='bg'&&l.visible);
+  if (bg) { const b=getBounds(bg); if (p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h) return bg; }
+  return null;
+}
+
+canvas.addEventListener('mousedown', onDown);
+canvas.addEventListener('touchstart', onDown, {passive:false});
+window.addEventListener('mousemove', onMove);
+window.addEventListener('touchmove', onMove, {passive:false});
+window.addEventListener('mouseup', onUp);
+window.addEventListener('touchend', onUp);
+
+function onDown(e) {
+  if (e.cancelable) e.preventDefault();
+  const p = cPos(e);
+  if (selectedId) {
+    const sel = layers.find(l=>l.id===selectedId);
+    if (sel) {
+      const h = hitHandle(sel, p);
+      if (h) {
+        const b = getBounds(sel);
+        drag = {type:'resize',id:selectedId,hid:h.id,sx:p.x,sy:p.y,ox:sel.x,oy:sel.y,ow:b.w,oh:b.h,oFs:sel.type==='text'?sel.fontSize:null,oAr:sel.type!=='text'?b.w/b.h:null};
+        return;
+      }
+    }
+  }
+  const hit = hitLayer(p);
+  if (hit) {
+    selectedId=hit.id; drag={type:'move',id:hit.id,sx:p.x,sy:p.y,ox:hit.x,oy:hit.y};
+    updateLayerUI(); updateProps(); render();
+  } else {
+    selectedId=null; updateLayerUI(); updateProps(); render();
+  }
+}
+function onMove(e) {
+  if (!drag) return;
+  if (e.cancelable) e.preventDefault();
+  const p=cPos(e), dx=p.x-drag.sx, dy=p.y-drag.sy;
+  const L=layers.find(l=>l.id===drag.id); if (!L) return;
+  if (drag.type==='move') { L.x=drag.ox+dx; L.y=drag.oy+dy; }
+  else doResize(L, drag, dx, dy);
+  render();
+}
+function doResize(L,d,dx,dy) {
+  if (L.type==='text') { L.fontSize=Math.max(8,Math.round(d.oFs+(dx-dy)*.4)); return; }
+  const ar=d.oAr,h=d.hid;
+  if(h==='br'){const nw=Math.max(10,d.ow+dx);L.w=nw;L.h=nw/ar;}
+  else if(h==='bl'){const nw=Math.max(10,d.ow-dx);L.w=nw;L.h=nw/ar;L.x=d.ox+d.ow-nw;}
+  else if(h==='tr'){const nw=Math.max(10,d.ow+dx);L.w=nw;L.h=nw/ar;L.y=d.oy+d.oh-nw/ar;}
+  else if(h==='tl'){const nw=Math.max(10,d.ow-dx);L.w=nw;L.h=nw/ar;L.x=d.ox+d.ow-nw;L.y=d.oy+d.oh-nw/ar;}
+  else if(h==='mr'){L.w=Math.max(10,d.ow+dx);}
+  else if(h==='ml'){L.x=d.ox+dx;L.w=Math.max(10,d.ow-dx);}
+  else if(h==='bm'){L.h=Math.max(10,d.oh+dy);}
+  else if(h==='tm'){L.y=d.oy+dy;L.h=Math.max(10,d.oh-dy);}
+}
+function onUp() { drag=null; }
+
+// ═══════════════════════════════════════════════════════════════
+// SIDEBAR TOGGLE
+// ═══════════════════════════════════════════════════════════════
+function setSB(which, open) {
+  const sb  = document.getElementById(which==='left'?'leftSB':'rightSB');
+  const tab = document.getElementById(which==='left'?'leftTab':'rightTab');
+  if (isMob()) {
+    sb.classList.toggle('mob-open', open);
+    const anyOpen = document.getElementById('leftSB').classList.contains('mob-open') || document.getElementById('rightSB').classList.contains('mob-open');
+    document.getElementById('sbOverlay').classList.toggle('show', anyOpen);
+  } else {
+    sb.classList.toggle('sb-closed', !open);
+  }
+  if (which==='left') { leftOpen=open;  tab.textContent = open?'◀':'▶'; }
+  else                { rightOpen=open; tab.textContent = open?'▶':'◀'; }
+}
+function toggleLeft()  { if(isMob()&&!leftOpen)  setSB('right',false); setSB('left',  !leftOpen);  }
+function toggleRight() { if(isMob()&&!rightOpen)  setSB('left', false); setSB('right', !rightOpen); }
+function closeSBs()    { setSB('left',false); setSB('right',false); }
+
+function initSBState() {
+  if (isMob()) {
+    leftOpen=false; rightOpen=false;
+    document.getElementById('leftTab').textContent ='▶';
+    document.getElementById('rightTab').textContent='◀';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SIZE PRESETS
+// ═══════════════════════════════════════════════════════════════
+function initPresets() {
+  const bar = document.getElementById('presetBar');
+  PRESETS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'pbt' + (p.id===curPreset.id?' active':'');
+    btn.textContent = p.id; btn.dataset.id = p.id;
+    btn.onclick = () => applyPreset(p);
+    bar.appendChild(btn);
+  });
+  const cb = document.createElement('button');
+  cb.className='pbt'; cb.id='cpBtn'; cb.textContent='自訂';
+  cb.onclick = openCustomModal;
+  bar.appendChild(cb);
+}
+
+async function applyPreset(preset, force=false) {
+  if (!force && layers.length>0 && !confirm(`切換為 ${preset.id}（${preset.w}×${preset.h}）？\n背景圖會自動裁切，其他圖層位置可能需調整。`)) return;
+  curPreset=preset; canvas.width=preset.w; canvas.height=preset.h;
+  const bg=layers.find(l=>l.type==='bg');
+  if (bg) { const c=await cropToRatio(bg._orig,preset.w,preset.h); bg.img=c; bg.w=preset.w; bg.h=preset.h; bg.x=0; bg.y=0; }
+  document.querySelectorAll('.pbt').forEach(b=>b.classList.toggle('active',b.dataset.id===preset.id));
+  document.getElementById('cpBtn').classList.remove('active');
+  updateSzLabel(); updateLayerUI(); updateProps(); render();
+}
+
+function openCustomModal() {
+  document.getElementById('cwInput').value=canvas.width;
+  document.getElementById('chInput').value=canvas.height;
+  document.getElementById('customModal').style.display='flex';
+}
+function closeCustomModal() { document.getElementById('customModal').style.display='none'; }
+
+async function applyCustomSize() {
+  const w=parseInt(document.getElementById('cwInput').value);
+  const h=parseInt(document.getElementById('chInput').value);
+  if (!w||!h||w<100||h<100||w>4096||h>4096) { alert('請設定 100–4096 px 之間的數值'); return; }
+  if (layers.length>0 && !confirm(`套用自訂尺寸 ${w}×${h}？`)) return;
+  curPreset={id:'custom',w,h}; canvas.width=w; canvas.height=h;
+  const bg=layers.find(l=>l.type==='bg');
+  if (bg) { const c=await cropToRatio(bg._orig,w,h); bg.img=c; bg.w=w; bg.h=h; bg.x=0; bg.y=0; }
+  document.querySelectorAll('.pbt').forEach(b=>b.classList.remove('active'));
+  document.getElementById('cpBtn').classList.add('active');
+  updateSzLabel(); closeCustomModal(); updateLayerUI(); updateProps(); render();
+}
+
+function updateSzLabel() { document.getElementById('szLabel').textContent=`${canvas.width}×${canvas.height}`; }
+function updateZoom()    { const d=toDsp(); document.getElementById('zoomBadge').textContent=Math.round(d.sx*100)+'%'; }
+
+// ═══════════════════════════════════════════════════════════════
+// LAYER UI
+// ═══════════════════════════════════════════════════════════════
+function updateLayerUI() {
+  const list=document.getElementById('layerList');
+  document.getElementById('layerCount').textContent=`${layers.length} 個`;
+  if (!layers.length) { list.innerHTML='<div class="empty">尚無圖層<br>從下方新增</div>'; return; }
+  list.innerHTML='';
+  [...layers].reverse().forEach(L => {
+    const d=document.createElement('div');
+    d.className='layer-item'+(L.id===selectedId?' sel':'');
+    const ico=L.type==='bg'?'🖼':L.type==='text'?'📝':'🗂';
+    d.innerHTML=`
+      <div class="l-icon">${ico}</div>
+      <span class="l-name">${esc(L.name)}</span>
+      <div class="l-btns">
+        ${L.type!=='bg'?`<button class="ib" data-up="${L.id}" title="上移">↑</button><button class="ib" data-dn="${L.id}" title="下移">↓</button>`:''}
+        <button class="ib" data-vis="${L.id}">${L.visible?'👁':'—'}</button>
+        ${L.type!=='bg'?`<button class="ib d" data-del="${L.id}" title="刪除">✕</button>`:''}
+      </div>`;
+    d.addEventListener('click', e => {
+      const {up,dn,vis,del}=e.target.dataset;
+      if (up)  { moveLayer(+up,  1); return; }
+      if (dn)  { moveLayer(+dn, -1); return; }
+      if (vis) { const l=layers.find(x=>x.id===+vis); if(l){l.visible=!l.visible;updateLayerUI();render();} return; }
+      if (del) { layers=layers.filter(x=>x.id!==+del); if(selectedId===+del){selectedId=null;updateProps();} updateLayerUI();render(); return; }
+      selectedId=L.id; updateLayerUI(); updateProps(); render();
+    });
+    list.appendChild(d);
+  });
+}
+function moveLayer(id, dir) {
+  const i=layers.findIndex(l=>l.id===id); if(i===-1)return;
+  const minI=layers.findIndex(l=>l.type!=='bg'), ni=i+dir;
+  if (ni<minI||ni>=layers.length) return;
+  [layers[i],layers[ni]]=[layers[ni],layers[i]];
+  updateLayerUI(); render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PROPERTIES PANEL
+// ═══════════════════════════════════════════════════════════════
+function updateProps() {
+  const p=document.getElementById('propsPanel');
+  const L=layers.find(l=>l.id===selectedId);
+  if (!L) { p.innerHTML='<div class="empty">點選圖層<br>以編輯屬性</div>'; return; }
+  p.innerHTML='';
+
+  // Name
+  const ns=mkSec('圖層名稱',`<input type="text" id="pn" value="${esc(L.name)}">`);
+  p.appendChild(ns);
+  ns.querySelector('#pn').oninput=e=>{L.name=e.target.value;updateLayerUI();};
+
+  if (L.type==='bg'||L.type==='image') {
+    const ps=mkSec('位置',`
+      <div class="prow"><span class="pkey">X</span><div class="pval"><input type="range" id="px" min="${-canvas.width/2}" max="${canvas.width*1.5}" step="1" value="${Math.round(L.x)}"></div><span class="pnum" id="pxv">${Math.round(L.x)}</span></div>
+      <div class="prow"><span class="pkey">Y</span><div class="pval"><input type="range" id="py" min="${-canvas.height/2}" max="${canvas.height*1.5}" step="1" value="${Math.round(L.y)}"></div><span class="pnum" id="pyv">${Math.round(L.y)}</span></div>
+      <div class="prow"><span class="pkey">透明度</span><div class="pval"><input type="range" id="pop" min="0" max="100" step="1" value="${Math.round(L.opacity*100)}"></div><span class="pnum" id="popv">${Math.round(L.opacity*100)}%</span></div>`);
+    p.appendChild(ps);
+    bindR(ps,'px','pxv',v=>{L.x=v;render();},'');
+    bindR(ps,'py','pyv',v=>{L.y=v;render();},'');
+    bindR(ps,'pop','popv',v=>{L.opacity=v/100;render();},'%');
+
+    if (L.type==='image') {
+      const sc=Math.round(L.w/L.origW*100);
+      const sz=mkSec('大小',`
+        <div class="prow"><span class="pkey">縮放</span><div class="pval"><input type="range" id="psc" min="5" max="400" step="1" value="${sc}"></div><span class="pnum" id="pscv">${sc}%</span></div>
+        <div class="prow"><span class="pkey">寬度</span><div class="pval"><input type="range" id="pw" min="10" max="${canvas.width*3}" step="1" value="${Math.round(L.w)}"></div><span class="pnum" id="pwv">${Math.round(L.w)}</span></div>
+        <div class="prow"><span class="pkey">高度</span><div class="pval"><input type="range" id="ph" min="10" max="${canvas.height*3}" step="1" value="${Math.round(L.h)}"></div><span class="pnum" id="phv">${Math.round(L.h)}</span></div>`);
+      p.appendChild(sz);
+      const psc=sz.querySelector('#psc'),pscv=sz.querySelector('#pscv'),pw=sz.querySelector('#pw'),pwv=sz.querySelector('#pwv'),ph=sz.querySelector('#ph'),phv=sz.querySelector('#phv');
+      psc.oninput=()=>{const s=psc.value/100;L.w=L.origW*s;L.h=L.origH*s;pscv.textContent=psc.value+'%';pw.value=Math.round(L.w);ph.value=Math.round(L.h);pwv.textContent=Math.round(L.w);phv.textContent=Math.round(L.h);render();};
+      pw.oninput=()=>{L.w=+pw.value;L.h=L.w*L.origH/L.origW;psc.value=Math.round(L.w/L.origW*100);pscv.textContent=psc.value+'%';ph.value=Math.round(L.h);phv.textContent=Math.round(L.h);pwv.textContent=Math.round(L.w);render();};
+      ph.oninput=()=>{L.h=+ph.value;L.w=L.h*L.origW/L.origH;psc.value=Math.round(L.w/L.origW*100);pscv.textContent=psc.value+'%';pw.value=Math.round(L.w);pwv.textContent=Math.round(L.w);phv.textContent=Math.round(L.h);render();};
+    }
+  }
+
+  if (L.type==='text') {
+    const ts=mkSec('文字內容',`<textarea id="ptxt">${esc(L.text)}</textarea>`);
+    p.appendChild(ts);
+    ts.querySelector('#ptxt').oninput=e=>{L.text=e.target.value;render();};
+
+    const fontOpts=FONTS.map(f=>`<option value="${f.val}"${f.val===L.fontFamily?' selected':''}>${f.label}</option>`).join('');
+    const fs2=mkSec('字體',`
+      <div style="margin-bottom:7px"><select id="pff">${fontOpts}</select></div>
+      <div class="chk-grp"><label class="chk-item"><input type="checkbox" id="pbd"${L.bold?' checked':''}> 粗體</label><label class="chk-item"><input type="checkbox" id="pit"${L.italic?' checked':''}> 斜體</label></div>
+      <div class="prow"><span class="pkey">大小</span><div class="pval"><input type="range" id="pfs" min="8" max="${Math.max(200,Math.floor(canvas.width*.25))}" step="1" value="${L.fontSize}"></div><span class="pnum" id="pfsv">${L.fontSize}px</span></div>
+      <div class="prow"><span class="pkey">對齊</span><div class="pval"><select id="pal"><option value="left"${L.align==='left'?' selected':''}>左</option><option value="center"${L.align==='center'?' selected':''}>置中</option><option value="right"${L.align==='right'?' selected':''}>右</option></select></div></div>
+      <div class="prow"><span class="pkey">透明度</span><div class="pval"><input type="range" id="pop2" min="0" max="100" step="1" value="${Math.round(L.opacity*100)}"></div><span class="pnum" id="pop2v">${Math.round(L.opacity*100)}%</span></div>
+      <div class="prow"><span class="pkey">X</span><div class="pval"><input type="range" id="ptx" min="0" max="${canvas.width}" step="1" value="${Math.round(L.x)}"></div><span class="pnum" id="ptxv">${Math.round(L.x)}</span></div>
+      <div class="prow"><span class="pkey">Y</span><div class="pval"><input type="range" id="pty" min="0" max="${canvas.height}" step="1" value="${Math.round(L.y)}"></div><span class="pnum" id="ptyv">${Math.round(L.y)}</span></div>`);
+    p.appendChild(fs2);
+    fs2.querySelector('#pff').onchange=e=>{L.fontFamily=e.target.value;render();};
+    fs2.querySelector('#pbd').onchange=e=>{L.bold=e.target.checked;render();};
+    fs2.querySelector('#pit').onchange=e=>{L.italic=e.target.checked;render();};
+    fs2.querySelector('#pal').onchange=e=>{L.align=e.target.value;render();};
+    bindR(fs2,'pfs','pfsv',v=>{L.fontSize=v;render();},'px');
+    bindR(fs2,'pop2','pop2v',v=>{L.opacity=v/100;render();},'%');
+    bindR(fs2,'ptx','ptxv',v=>{L.x=v;render();},'');
+    bindR(fs2,'pty','ptyv',v=>{L.y=v;render();},'');
+
+    const cs=mkSec('字體顏色',`
+      <div class="color-row">
+        <div class="cswatch"><input type="color" id="pfc" value="${L.fillColor}"><div class="csw-inner" id="pfcsw" style="background:${L.fillColor}"></div></div>
+        <div style="font-size:11px;color:var(--dim)">填充顏色</div>
+      </div>`);
+    p.appendChild(cs);
+    cs.querySelector('#pfc').oninput=e=>{L.fillColor=e.target.value;cs.querySelector('#pfcsw').style.background=e.target.value;render();};
+
+    p.appendChild(mkStrokeSec('外框 1（厚描邊）','s1',L));
+    p.appendChild(mkStrokeSec('外框 2（強調描邊）','s2',L));
+    p.appendChild(mkShadSec(L));
+  }
+}
+
+function mkStrokeSec(title, key, L) {
+  const on=key+'On', col=key+'Color', w=key+'W';
+  const sec=mkSec(title,`
+    <div class="tog-row"><span class="tog-lbl">啟用</span><div class="tog${L[on]?' on':''}" id="${key}tog"></div></div>
+    <div class="color-row"><div class="cswatch"><input type="color" id="${key}col" value="${L[col]}"><div class="csw-inner" id="${key}csw" style="background:${L[col]}"></div></div><div style="font-size:11px;color:var(--dim)">描邊顏色</div></div>
+    <div class="prow"><span class="pkey">粗細</span><div class="pval"><input type="range" id="${key}w" min="0" max="${key==='s1'?.3:.18}" step=".005" value="${L[w]}"></div><span class="pnum" id="${key}wv">${Math.round(L[w]*100)}%</span></div>`);
+  sec.querySelector('#'+key+'tog').onclick=function(){L[on]=!L[on];this.classList.toggle('on',L[on]);render();};
+  sec.querySelector('#'+key+'col').oninput=e=>{L[col]=e.target.value;sec.querySelector('#'+key+'csw').style.background=e.target.value;render();};
+  const wEl=sec.querySelector('#'+key+'w'),wVEl=sec.querySelector('#'+key+'wv');
+  wEl.oninput=()=>{L[w]=parseFloat(wEl.value);wVEl.textContent=Math.round(wEl.value*100)+'%';render();};
+  return sec;
+}
+function mkShadSec(L) {
+  const sec=mkSec('陰影',`
+    <div class="tog-row"><span class="tog-lbl">啟用</span><div class="tog${L.shadOn?' on':''}" id="shadtog"></div></div>
+    <div class="color-row"><div class="cswatch"><input type="color" id="shadcol" value="${L.shadColor}"><div class="csw-inner" id="shadcsw" style="background:${L.shadColor}"></div></div><div style="font-size:11px;color:var(--dim)">陰影顏色</div></div>
+    <div class="prow"><span class="pkey">不透明</span><div class="pval"><input type="range" id="shadop" min="0" max="1" step=".02" value="${L.shadOpacity}"></div><span class="pnum" id="shadopv">${Math.round(L.shadOpacity*100)}%</span></div>
+    <div class="prow"><span class="pkey">模糊</span><div class="pval"><input type="range" id="shadbr" min="0" max="1" step=".01" value="${L.shadBlur}"></div><span class="pnum" id="shadbrv">${Math.round(L.shadBlur*100)}%</span></div>`);
+  sec.querySelector('#shadtog').onclick=function(){L.shadOn=!L.shadOn;this.classList.toggle('on',L.shadOn);render();};
+  sec.querySelector('#shadcol').oninput=e=>{L.shadColor=e.target.value;sec.querySelector('#shadcsw').style.background=e.target.value;render();};
+  bindR(sec,'shadop','shadopv',v=>{L.shadOpacity=v;render();},'%',v=>Math.round(v*100));
+  bindR(sec,'shadbr','shadbrv',v=>{L.shadBlur=v;render();},'%',v=>Math.round(v*100));
+  return sec;
+}
+function mkSec(title, html) { const d=document.createElement('div'); d.className='psec'; d.innerHTML=`<div class="plbl">${title}</div>${html}`; return d; }
+function bindR(c,rid,vid,setter,suf,dispFn) {
+  const el=c.querySelector('#'+rid), vEl=c.querySelector('#'+vid); if(!el)return;
+  el.oninput=()=>{ const v=parseFloat(el.value); setter(v); if(vEl)vEl.textContent=(dispFn?dispFn(v):Math.round(v))+suf; };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FILE HANDLING
+// ═══════════════════════════════════════════════════════════════
+document.getElementById('bgInput').onchange = async function() {
+  if (!this.files[0]) return;
+  const orig = await loadImg(this.files[0]);
+  const cropped = await cropToRatio(orig, curPreset.w, curPreset.h);
+  const L = mkBg(cropped, orig);
+  selectedId=L.id; updateLayerUI(); updateProps(); render();
+  this.value='';
+};
+document.getElementById('imgInput').onchange = async function() {
+  for (const f of this.files) { const img=await loadImg(f); selectedId=mkImg(img,f.name.replace(/\.[^.]+$/,'')).id; }
+  updateLayerUI(); updateProps(); render();
+  this.value='';
+};
+document.getElementById('addTextBtn').onclick = () => {
+  const L=mkText(); selectedId=L.id; updateLayerUI(); updateProps(); render();
+};
+
+// ═══════════════════════════════════════════════════════════════
+// SAVE MODAL
+// ═══════════════════════════════════════════════════════════════
+document.getElementById('saveBtn').onclick = openSaveModal;
+function openSaveModal() {
+  const was=selectedId; selectedId=null; render();
+  const dataURL=canvas.toDataURL('image/png');
+  document.getElementById('saveImg').src=dataURL;
+  document.getElementById('dlLink').href=dataURL;
+  document.getElementById('saveModal').style.display='flex';
+  selectedId=was; render();
+}
+function closeSaveModal() { document.getElementById('saveModal').style.display='none'; }
+
+// ═══════════════════════════════════════════════════════════════
+// RESET
+// ═══════════════════════════════════════════════════════════════
+document.getElementById('resetBtn').onclick = () => {
+  if (!confirm('重置所有圖層？')) return;
+  layers=[]; selectedId=null; updateLayerUI(); updateProps(); render();
+};
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+initPresets();
+initSBState();
+updateSzLabel();
+updateLayerUI();
+updateProps();
+render();
+document.fonts.ready.then(()=>render());
+</script>
+</body>
+</html>
