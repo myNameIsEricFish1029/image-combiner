@@ -419,9 +419,7 @@ function hitLayer(p) {
     const L=layers[i]; if (!L.visible || L.type==='bg') continue;
     const b=getBounds(L); if (p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h) return L;
   }
-  const bg=layers.find(l=>l.type==='bg'&&l.visible);
-  if (bg) { const b=getBounds(bg); if (p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h) return bg; }
-  return null;
+  return null; // bg layer is not canvas-clickable (fixed in place)
 }
 
 canvas.addEventListener('mousedown', onDown);
