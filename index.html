@@ -261,6 +261,15 @@ main { flex: 1; display: flex; overflow: hidden; }
 .wm-pos-btn:hover { background: var(--border); color: var(--text); }
 .wm-pos-btn.active { background: rgba(245,200,66,.2); color: var(--gold); border-color: var(--gold-dim); }
 .wm-diag-btn { height: 30px; padding: 0 6px; font-family: 'Outfit', sans-serif; font-weight: 600; }
+.wm-hint { font-size: 10px; color: var(--text-dim); }
+.wm-reset-btn {
+  padding: 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--text-dim);
+  font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s; display: flex;
+  align-items: center; justify-content: center; gap: 5px;
+}
+.wm-reset-btn:hover { background: rgba(232,72,85,.15); border-color: var(--red); color: var(--red); }
 ::-webkit-scrollbar { width:5px; height:5px; }
 ::-webkit-scrollbar-track { background:var(--bg); }
 ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
@@ -483,20 +492,22 @@ main { flex: 1; display: flex; overflow: hidden; }
       <label>位置</label>
       <div style="display:flex;flex-direction:column;gap:6px;">
         <div class="wm-pos-grid" id="wm-pos-grid">
-          <button class="wm-pos-btn" data-p="tl" onclick="setWmPos('tl')">↖</button>
-          <button class="wm-pos-btn" data-p="tc" onclick="setWmPos('tc')">↑</button>
-          <button class="wm-pos-btn" data-p="tr" onclick="setWmPos('tr')">↗</button>
-          <button class="wm-pos-btn" data-p="ml" onclick="setWmPos('ml')">←</button>
-          <button class="wm-pos-btn" data-p="mc" onclick="setWmPos('mc')">●</button>
-          <button class="wm-pos-btn" data-p="mr" onclick="setWmPos('mr')">→</button>
-          <button class="wm-pos-btn active" data-p="br" onclick="setWmPos('br')">↘</button>
-          <button class="wm-pos-btn" data-p="bc" onclick="setWmPos('bc')">↓</button>
-          <button class="wm-pos-btn" data-p="bl" onclick="setWmPos('bl')">↙</button>
+          <button class="wm-pos-btn" data-p="tl" onclick="toggleWmPos('tl')">↖</button>
+          <button class="wm-pos-btn" data-p="tc" onclick="toggleWmPos('tc')">↑</button>
+          <button class="wm-pos-btn" data-p="tr" onclick="toggleWmPos('tr')">↗</button>
+          <button class="wm-pos-btn" data-p="ml" onclick="toggleWmPos('ml')">←</button>
+          <button class="wm-pos-btn" data-p="mc" onclick="toggleWmPos('mc')">●</button>
+          <button class="wm-pos-btn" data-p="mr" onclick="toggleWmPos('mr')">→</button>
+          <button class="wm-pos-btn active" data-p="br" onclick="toggleWmPos('br')">↘</button>
+          <button class="wm-pos-btn" data-p="bc" onclick="toggleWmPos('bc')">↓</button>
+          <button class="wm-pos-btn" data-p="bl" onclick="toggleWmPos('bl')">↙</button>
         </div>
         <div style="display:flex;gap:4px;">
-          <button class="wm-pos-btn wm-diag-btn" data-p="diag-tr" onclick="setWmPos('diag-tr')" style="flex:1;font-size:11px;">╱ 平鋪 ↗</button>
-          <button class="wm-pos-btn wm-diag-btn" data-p="diag-tl" onclick="setWmPos('diag-tl')" style="flex:1;font-size:11px;">╲ 平鋪 ↘</button>
+          <button class="wm-pos-btn wm-diag-btn" data-p="diag-tr" onclick="toggleWmPos('diag-tr')" style="flex:1;font-size:11px;">╱ 平鋪 ↗</button>
+          <button class="wm-pos-btn wm-diag-btn" data-p="diag-tl" onclick="toggleWmPos('diag-tl')" style="flex:1;font-size:11px;">╲ 平鋪 ↘</button>
         </div>
+        <div class="wm-hint">💡 可複選多個位置，再點一次可取消</div>
+        <button class="wm-reset-btn" onclick="resetWatermarks()">↺ 重置所有浮水印</button>
       </div>
     </div>
   </div>
@@ -929,10 +940,13 @@ function closeExportPreview() {
   document.getElementById('wm-panel').style.display = 'none';
   document.getElementById('exp-wm-btn').classList.remove('active');
   window._baseDataUrl = null;
+  wmPositions = new Set(['br']);
+  document.querySelectorAll('.wm-pos-btn').forEach(b => b.classList.toggle('active', b.dataset.p === 'br'));
+  document.getElementById('wm-text').value = '';
 }
 
 // ── Watermark ─────────────────────────────────────────
-let wmPos = 'br';
+let wmPositions = new Set(['br']);  // multi-select, default bottom-right
 
 function toggleWmPanel() {
   const panel = document.getElementById('wm-panel');
@@ -942,15 +956,22 @@ function toggleWmPanel() {
   btn.classList.toggle('active', !shown);
   if (!shown && document.getElementById('wm-text').value) applyWatermark();
   if (shown) {
-    // restore base image when hiding
     document.getElementById('export-img').src = window._baseDataUrl;
   }
 }
 
-function setWmPos(p) {
-  wmPos = p;
-  document.querySelectorAll('.wm-pos-btn').forEach(b => b.classList.toggle('active', b.dataset.p === p));
+function toggleWmPos(p) {
+  if (wmPositions.has(p)) wmPositions.delete(p);
+  else wmPositions.add(p);
+  document.querySelectorAll('.wm-pos-btn').forEach(b => b.classList.toggle('active', wmPositions.has(b.dataset.p)));
   applyWatermark();
+}
+
+function resetWatermarks() {
+  wmPositions.clear();
+  document.querySelectorAll('.wm-pos-btn').forEach(b => b.classList.remove('active'));
+  applyWatermark();
+  showToast('↺ 已重置所有浮水印');
 }
 
 function setWmColor(c) {
@@ -959,6 +980,45 @@ function setWmColor(c) {
   document.getElementById('wm-color').parentElement.style.borderColor = c === '#ffffff' ? '#666' : c;
   document.querySelectorAll('.wm-clr-btn').forEach(b => b.classList.toggle('active', b.dataset.c === c));
   applyWatermark();
+}
+
+function drawFixedWatermark(ctx, W, H, pos, text, size) {
+  const pad = Math.round(Math.max(W, H) * 0.03);
+  const tw  = ctx.measureText(text).width;
+  const posMap = {
+    tl: [pad + tw/2,     pad + size/2],
+    tc: [W/2,            pad + size/2],
+    tr: [W-pad-tw/2,     pad + size/2],
+    ml: [pad + tw/2,     H/2],
+    mc: [W/2,            H/2],
+    mr: [W-pad-tw/2,     H/2],
+    bl: [pad + tw/2,     H-pad-size/2],
+    bc: [W/2,            H-pad-size/2],
+    br: [W-pad-tw/2,     H-pad-size/2],
+  };
+  const [tx, ty] = posMap[pos] || posMap.br;
+  ctx.fillText(text, tx, ty);
+}
+
+function drawDiagWatermark(ctx, W, H, dir, text, size) {
+  const angle = dir === 'diag-tr' ? -Math.PI / 4 : Math.PI / 4;
+  const diagLen = Math.sqrt(W * W + H * H);
+  const tw = ctx.measureText(text).width;
+  const colStep = tw + Math.max(size * 2, 60);
+  const rowStep = size * 3.5;
+  const numCols = Math.ceil(diagLen / colStep) + 4;
+  const numRows = Math.ceil(diagLen / rowStep) + 4;
+
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(angle);
+  for (let r = -numRows; r <= numRows; r++) {
+    const offset = (r % 2 === 0) ? 0 : colStep / 2;
+    for (let c = -numCols; c <= numCols; c++) {
+      ctx.fillText(text, c * colStep + offset, r * rowStep);
+    }
+  }
+  ctx.restore();
 }
 
 function applyWatermark() {
@@ -971,7 +1031,7 @@ function applyWatermark() {
   document.getElementById('wm-opacity-val').textContent = Math.round(opacity * 100) + '%';
 
   if (!window._baseDataUrl) return;
-  if (!text) { document.getElementById('export-img').src = window._baseDataUrl; return; }
+  if (!text || wmPositions.size === 0) { document.getElementById('export-img').src = window._baseDataUrl; return; }
 
   const base = new Image();
   base.onload = () => {
@@ -982,53 +1042,19 @@ function applyWatermark() {
     ctx.drawImage(base, 0, 0);
 
     const W = cv.width, H = cv.height;
-    ctx.fillStyle  = color;
-    ctx.font       = `bold ${size}px 'Times New Roman','標楷體','DFKai-SB',serif`;
+    ctx.fillStyle    = color;
+    ctx.font         = `bold ${size}px 'Times New Roman','標楷體','DFKai-SB',serif`;
     ctx.textBaseline = 'middle';
-    ctx.textAlign  = 'center';
+    ctx.textAlign    = 'center';
+    ctx.globalAlpha  = opacity;
 
-    if (wmPos === 'diag-tr' || wmPos === 'diag-tl') {
-      // ── Diagonal tile mode ──────────────────────────
-      const angle = wmPos === 'diag-tr' ? -Math.PI / 4 : Math.PI / 4;
-      const diagLen = Math.sqrt(W * W + H * H);
-      const tw = ctx.measureText(text).width;
-      const colStep = tw + Math.max(size * 2, 60);  // horizontal spacing between copies
-      const rowStep = size * 3.5;                    // vertical spacing between rows
-      const numCols = Math.ceil(diagLen / colStep) + 4;
-      const numRows = Math.ceil(diagLen / rowStep) + 4;
-
-      ctx.save();
-      ctx.globalAlpha = opacity;
-      ctx.translate(W / 2, H / 2);
-      ctx.rotate(angle);
-      for (let r = -numRows; r <= numRows; r++) {
-        // offset every other row for a staggered look
-        const offset = (r % 2 === 0) ? 0 : colStep / 2;
-        for (let c = -numCols; c <= numCols; c++) {
-          ctx.fillText(text, c * colStep + offset, r * rowStep);
-        }
+    wmPositions.forEach(pos => {
+      if (pos === 'diag-tr' || pos === 'diag-tl') {
+        drawDiagWatermark(ctx, W, H, pos, text, size);
+      } else {
+        drawFixedWatermark(ctx, W, H, pos, text, size);
       }
-      ctx.restore();
-
-    } else {
-      // ── Fixed position mode ─────────────────────────
-      ctx.globalAlpha = opacity;
-      const pad = Math.round(Math.max(W, H) * 0.03);
-      const tw  = ctx.measureText(text).width;
-      const posMap = {
-        tl: [pad + tw/2,     pad + size/2],
-        tc: [W/2,            pad + size/2],
-        tr: [W-pad-tw/2,     pad + size/2],
-        ml: [pad + tw/2,     H/2],
-        mc: [W/2,            H/2],
-        mr: [W-pad-tw/2,     H/2],
-        bl: [pad + tw/2,     H-pad-size/2],
-        bc: [W/2,            H-pad-size/2],
-        br: [W-pad-tw/2,     H-pad-size/2],
-      };
-      const [tx, ty] = posMap[wmPos] || posMap.br;
-      ctx.fillText(text, tx, ty);
-    }
+    });
 
     document.getElementById('export-img').src = cv.toDataURL('image/png');
   };
